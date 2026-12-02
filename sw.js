@@ -1,4 +1,4 @@
-const CACHE = 'schlemmer-v4';
+const CACHE = 'schlemmer-v5';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'config.js', 'manifest.webmanifest'];
 
 self.addEventListener('install', e => {
