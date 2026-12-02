@@ -94,7 +94,8 @@ button{font:inherit;color:inherit}
 .split{display:flex;flex-direction:column;gap:4px}
 .split .meal{min-height:0;padding:6px 10px;flex:1}
 .split .meal b{font-size:14px}
-.split .meal.none b{color:var(--mute);font-weight:800}
+.split .meal.empty{font-size:15px;gap:4px;min-height:30px}
+.split .meal.empty .av{opacity:.55}
 .past{opacity:.6}
 
 /* Einkauf */
@@ -175,7 +176,6 @@ textarea.inp{min-height:110px;padding:12px 16px;border-radius:16px;resize:vertic
  .wk .ib{width:32px}
  .week{gap:6px}
  .meal{padding:8px;gap:6px;font-size:14px;min-height:48px}
- .meal .ppl{display:none}
  .split .meal{padding:5px 8px}
  .split .meal b{font-size:13px}
  .day{padding-right:2px;font-size:15px}
