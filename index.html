@@ -86,7 +86,7 @@
     <button class="btn g" id="pushbtn" hidden><svg><use href="#i-bell"/></svg><span>Mitteilungen</span></button>
     <button class="btn g" id="clear" hidden>Erledigte weg</button>
    </div>
-   <form class="add" id="addf"><input id="addi" placeholder="Was fehlt?" autocomplete="off" list="ings" enterkeyhint="done"><button class="btn" aria-label="Hinzufügen"><svg><use href="#i-plus"/></svg></button></form>
+   <form class="add" id="addf"><input id="addi" placeholder="Was fehlt?" autocomplete="off" enterkeyhint="done"><button class="btn" aria-label="Hinzufügen"><svg><use href="#i-plus"/></svg></button></form>
    <div id="list"></div>
   </section>
 
@@ -104,7 +104,7 @@
   <!-- KÜHLSCHRANK -->
   <section class="view" id="v-kuehl">
    <div class="top"><h2>Was ist da?</h2><button class="btn g" id="fclear" hidden>Alles weg</button></div>
-   <form class="add" id="ff"><input id="fi" placeholder="Zutat eintippen" autocomplete="off" list="ings" enterkeyhint="done"><button class="btn gr" aria-label="Zutat hinzufügen"><svg><use href="#i-plus"/></svg></button></form>
+   <form class="add" id="ff"><input id="fi" placeholder="Zutat eintippen" autocomplete="off" enterkeyhint="done"><button class="btn gr" aria-label="Zutat hinzufügen"><svg><use href="#i-plus"/></svg></button></form>
    <div class="have" id="have"></div>
    <div id="sugs"></div>
   </section>
@@ -122,24 +122,23 @@
    <button class="btn" id="rtake">Nehmen</button>
   </div>
   <div class="swho" id="swho"><span class="mute">Für</span><button class="btn g" data-w="ML">Beide</button><button class="btn g" data-w="M">Malte</button><button class="btn g" data-w="L">Lucy</button></div>
-  <form id="sform"><input class="inp" id="si" placeholder="Suchen oder neu eintippen" autocomplete="off" enterkeyhint="done"></form>
-  <div class="shits" id="shits"></div>
+  <form class="add" id="sform" style="margin:0"><input id="si" placeholder="Oder selbst eintippen" autocomplete="off" enterkeyhint="done"><button class="btn" aria-label="Eintragen"><svg><use href="#i-ok"/></svg></button></form>
   <button class="lnk" id="sclear" hidden>Feld leeren</button>
  </div>
 </div>
 
 <!-- Gericht bearbeiten -->
-<div class="sheet" id="dsheet" role="dialog" aria-modal="true" aria-label="Gericht">
+<div class="sheet" id="dsheet" role="dialog" aria-modal="true" aria-labelledby="dtt">
  <div class="sp">
-  <div class="sh"><input class="inp nmi" id="dname" placeholder="Name des Gerichts" autocomplete="off"><button class="ib" id="dx" aria-label="Fertig">✓</button></div>
-  <div class="mute lab">Zutaten</div>
-  <div class="have" id="dings"></div>
-  <form id="dform"><input class="inp" id="di" placeholder="Zutat hinzufügen" autocomplete="off" list="ings" enterkeyhint="done"></form>
+  <div class="sh"><h2 id="dtt">Gericht</h2><button class="ib" id="dx" aria-label="Schließen">✕</button></div>
+  <input class="inp nmi" id="dname" placeholder="Name des Gerichts" autocomplete="off" enterkeyhint="next">
+  <div class="mute lab">Zutaten, mit Komma getrennt oder eine pro Zeile</div>
+  <textarea class="inp area" id="dings" rows="4" placeholder="z. B. Nudeln, Tomaten, Parmesan"></textarea>
+  <button class="btn wide" id="dsave">Speichern</button>
   <button class="lnk red" id="ddel">Gericht löschen</button>
  </div>
 </div>
 
-<datalist id="ings"></datalist>
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script type="module" src="app.js"></script>
