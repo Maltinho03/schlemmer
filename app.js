@@ -162,9 +162,12 @@ function renderWeek() {
     h += `<div class="day${cls}">${DAYS[i]}<small>${d.getDate()}.${d.getMonth() + 1}.</small></div>`;
     for (const slot of ['mittag', 'abend']) {
       const at = `data-day="${day}" data-slot="${slot}" data-i="${i}"`;
-      const r = db.plan.get(planId(day, slot, ''));
-      h += r ? `<button class="meal${cls}" ${at}><b>${esc(r.dish)}</b>${r.who && r.who !== 'ML' ? `<span class="ppl">${av(r.who)}</span>` : ''}</button>`
-             : `<button class="meal empty${cls}" ${at} aria-label="${DAYS[i]} ${SLOTS[slot]} eintragen">+</button>`;
+      const r = db.plan.get(planId(day, slot, '')), rm = db.plan.get(planId(day, slot, 'M')), rl = db.plan.get(planId(day, slot, 'L'));
+      if (r) h += `<button class="meal${cls}" ${at} data-p=""><b>${esc(r.dish)}</b></button>`;
+      else if (rm || rl) h += `<div class="split">` + [['M', rm], ['L', rl]].map(([w, x]) => x
+          ? `<button class="meal${cls}" ${at} data-p="${w}">${av(w)}<b>${esc(x.dish)}</b></button>`
+          : `<button class="meal empty${cls}" ${at} data-p="${w}" aria-label="${DAYS[i]} ${SLOTS[slot]} für ${NAMES[w]} eintragen">+ ${av(w)}</button>`).join('') + `</div>`;
+      else h += `<button class="meal empty${cls}" ${at} data-p="" aria-label="${DAYS[i]} ${SLOTS[slot]} eintragen">+</button>`;
     }
   }
   $('#week').innerHTML = h;
@@ -215,10 +218,11 @@ function renderFridge() {
 
 /* ---------- Mahlzeit-Blatt ---------- */
 let cur = null, who = 'ML', rp = null;
-function openSheet(day, slot, i) {
-  cur = { day, slot, i };
-  const r = db.plan.get(planId(day, slot, ''));
-  who = (r && r.who) || 'ML';
+const partOf = w => (w === 'ML' ? '' : w);
+function openSheet(day, slot, i, part = '') {
+  cur = { day, slot, i, part };
+  const r = db.plan.get(planId(day, slot, part));
+  who = (r && r.who) || part || 'ML';
   $('#stt').textContent = `${DAYS[i]} · ${SLOTS[slot]}`;
   rp = randomDish(r ? [r.dish] : []);
   $('#si').value = '';
@@ -226,11 +230,19 @@ function openSheet(day, slot, i) {
   $('#sheet').classList.add('on');
 }
 function renderSheet() {
-  const r = db.plan.get(planId(cur.day, cur.slot, ''));
+  const r = db.plan.get(planId(cur.day, cur.slot, cur.part));
   $('.rbox').hidden = !rp;
   $('#rpick').textContent = rp || '';
   $$('[data-w]').forEach(b => b.classList.toggle('on', b.dataset.w === who));
   $('#sclear').hidden = !r;
+}
+// Speichert ein Essen. „Beide“ ersetzt die Einträge von M und L, eine Person ersetzt „Beide“.
+async function savePlan(day, slot, oldPart, dish, w) {
+  const part = partOf(w), gone = (part === '' ? ['M', 'L'] : ['']).concat(oldPart !== part ? [oldPart] : []);
+  const ids = [...new Set(gone)].map(p => planId(day, slot, p)).filter(id => db.plan.has(id));
+  if (ids.length) await del('plan', ids);
+  cur.part = part;
+  await put('plan', { id: planId(day, slot, part), day, slot, part, dish, who: w });
 }
 const closeSheet = () => { $('#sheet').classList.remove('on'); $('#si').blur(); };
 async function choose(name) {
@@ -238,7 +250,7 @@ async function choose(name) {
   const known = findDish(name); if (known) name = known.name;
   const { day, slot } = cur;
   closeSheet();
-  await put('plan', { id: planId(day, slot, ''), day, slot, part: '', dish: name, who });
+  await savePlan(day, slot, cur.part, name, who);
   if (!known) await ensureDish(name);
 }
 
@@ -326,7 +338,7 @@ function wire() {
   $('#wkt').addEventListener('click', () => { weekStart = monday(new Date()); renderWeek(); });
   $('#week').addEventListener('click', e => {
     const x = e.target.closest('[data-slot]');
-    if (x) openSheet(x.dataset.day, x.dataset.slot, +x.dataset.i);
+    if (x) openSheet(x.dataset.day, x.dataset.slot, +x.dataset.i, x.dataset.p || '');
   });
   $('#fill').addEventListener('click', async () => {
     if (!db.dishes.size) return toast('Erst ein paar Gerichte anlegen');
@@ -334,7 +346,8 @@ function wire() {
     for (let i = 0; i < 7; i++) {
       const day = ymd(addDays(weekStart, i)); if (day < t) continue;
       for (const slot of ['mittag', 'abend']) {
-        const ex = db.plan.get(planId(day, slot, '')); if (ex) { used.push(ex.dish); continue; }
+        const ex = ['', 'M', 'L'].map(p => db.plan.get(planId(day, slot, p))).filter(Boolean);
+        if (ex.length) { ex.forEach(x => used.push(x.dish)); continue; }
         const dish = randomDish(used); used.push(dish);
         rows.push({ id: planId(day, slot, ''), day, slot, part: '', dish, who: 'ML' });
       }
@@ -362,10 +375,10 @@ function wire() {
   $('#swho').addEventListener('click', e => {
     const b = e.target.closest('[data-w]'); if (!b) return;
     who = b.dataset.w;
-    const r = db.plan.get(planId(cur.day, cur.slot, ''));
-    if (r) put('plan', { ...r, who }); else renderSheet();
+    const r = db.plan.get(planId(cur.day, cur.slot, cur.part));
+    if (r) savePlan(cur.day, cur.slot, cur.part, r.dish, who); else renderSheet();
   });
-  $('#sclear').addEventListener('click', () => { del('plan', planId(cur.day, cur.slot, '')); closeSheet(); });
+  $('#sclear').addEventListener('click', () => { del('plan', planId(cur.day, cur.slot, cur.part)); closeSheet(); });
   $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet' || e.target.closest('#sx')) closeSheet(); });
 
   // Einkauf
