@@ -76,8 +76,7 @@ async function fetchAll() {
     }));
     res.forEach(({ data, error }, i) => {
       if (error) throw error;
-      const m = db[TABLES[i]]; const draft = TABLES[i] === 'dishes' && editId && m.get(editId);
-      m.clear(); data.forEach(r => m.set(r.id, r)); if (draft && !m.has(editId)) m.set(editId, draft);
+      const m = db[TABLES[i]]; m.clear(); data.forEach(r => m.set(r.id, r));
     });
     setSync(true); render();
   } catch (e) { console.error(e); setSync(false); }
@@ -105,13 +104,6 @@ function subscribe() {
 /* ---------- Gerichte-Logik ---------- */
 const dishList = () => [...db.dishes.values()].filter(d => d.name).sort((a, b) => a.name.localeCompare(b.name, 'de'));
 const findDish = name => dishList().find(d => norm(d.name) === norm(name));
-const allIngredients = () => {
-  const s = new Map();
-  db.dishes.forEach(d => (d.ingredients || []).forEach(z => s.set(norm(z), z)));
-  db.fridge.forEach(f => s.set(norm(f.name), f.name));
-  db.items.forEach(i => s.set(norm(i.text), i.text));
-  return [...s.values()].sort((a, b) => a.localeCompare(b, 'de'));
-};
 /* Wann zuletzt gegessen (aus dem Plan bis heute) */
 function lastEaten() {
   const t = todayStr(), m = new Map();
@@ -157,8 +149,6 @@ let weekStart = monday(new Date());
 function render() {
   renderWeek(); renderList(); renderDishes(); renderFridge();
   if ($('#sheet').classList.contains('on')) renderSheet();
-  if ($('#dsheet').classList.contains('on')) renderDishSheet();
-  $('#ings').innerHTML = allIngredients().map(z => `<option value="${esc(z)}">`).join('');
 }
 
 const planId = (day, slot, part) => `${day}|${slot}|${part}`;
@@ -172,16 +162,9 @@ function renderWeek() {
     h += `<div class="day${cls}">${DAYS[i]}<small>${d.getDate()}.${d.getMonth() + 1}.</small></div>`;
     for (const slot of ['mittag', 'abend']) {
       const at = `data-day="${day}" data-slot="${slot}" data-i="${i}"`;
-      if (slot === 'mittag' && i < 5) {
-        h += `<div class="split${cls}">` + ['M', 'L'].map(p => {
-          const r = db.plan.get(planId(day, slot, p));
-          return `<button class="meal${cls}${r ? '' : ' none'}" ${at} data-part="${p}">${av(p)}<b>${r ? esc(r.dish) : '+'}</b></button>`;
-        }).join('') + `</div>`;
-      } else {
-        const r = db.plan.get(planId(day, slot, ''));
-        h += r ? `<button class="meal${cls}" ${at} data-part=""><b>${esc(r.dish)}</b>${r.who && r.who !== 'ML' ? `<span class="ppl">${av(r.who)}</span>` : ''}</button>`
-               : `<button class="meal empty${cls}" ${at} data-part="" aria-label="${DAYS[i]} ${SLOTS[slot]} eintragen">+</button>`;
-      }
+      const r = db.plan.get(planId(day, slot, ''));
+      h += r ? `<button class="meal${cls}" ${at}><b>${esc(r.dish)}</b>${r.who && r.who !== 'ML' ? `<span class="ppl">${av(r.who)}</span>` : ''}</button>`
+             : `<button class="meal empty${cls}" ${at} aria-label="${DAYS[i]} ${SLOTS[slot]} eintragen">+</button>`;
     }
   }
   $('#week').innerHTML = h;
@@ -205,7 +188,7 @@ function renderDishes() {
   $('#dishes').innerHTML = ds.map(d => {
     const l = le.get(norm(d.name)), n = (d.ingredients || []).length;
     const when = l ? (daysAgo(l) === 0 ? 'heute' : daysAgo(l) === 1 ? 'gestern' : `vor ${daysAgo(l)} Tagen`) : '';
-    const info = [n ? `${n} Zutat${n > 1 ? 'en' : ''}` : 'keine Zutaten', when].filter(Boolean).join(' · ');
+    const info = [when, n ? d.ingredients.join(', ') : 'noch keine Zutaten'].filter(Boolean).join(' · ');
     return `<button class="dish" data-id="${d.id}"><b>${esc(d.name)}</b><span>${info}</span></button>`;
   }).join('') || `<div class="empty-note">Tippe auf „Neu“ oder trag im Wochenplan etwas ein.</div>`;
 }
@@ -232,68 +215,61 @@ function renderFridge() {
 
 /* ---------- Mahlzeit-Blatt ---------- */
 let cur = null, who = 'ML', rp = null;
-function openSheet(day, slot, part, i) {
-  cur = { day, slot, part, i };
-  const r = db.plan.get(planId(day, slot, part));
-  who = part || (r && r.who) || 'ML';
-  $('#stt').textContent = `${DAYS[i]} · ${SLOTS[slot]}${part ? ' · ' + NAMES[part] : ''}`;
+function openSheet(day, slot, i) {
+  cur = { day, slot, i };
+  const r = db.plan.get(planId(day, slot, ''));
+  who = (r && r.who) || 'ML';
+  $('#stt').textContent = `${DAYS[i]} · ${SLOTS[slot]}`;
   rp = randomDish(r ? [r.dish] : []);
   $('#si').value = '';
   renderSheet();
   $('#sheet').classList.add('on');
-  if (matchMedia('(min-width: 721px)').matches) setTimeout(() => $('#si').focus(), 50);
 }
 function renderSheet() {
-  const r = db.plan.get(planId(cur.day, cur.slot, cur.part));
+  const r = db.plan.get(planId(cur.day, cur.slot, ''));
   $('.rbox').hidden = !rp;
   $('#rpick').textContent = rp || '';
-  $('#swho').hidden = !!cur.part;
   $$('[data-w]').forEach(b => b.classList.toggle('on', b.dataset.w === who));
   $('#sclear').hidden = !r;
-  const raw = $('#si').value.trim(), q = norm(raw);
-  const hits = dishList().filter(d => !q || norm(d.name).includes(q)).slice(0, q ? 8 : 12);
-  const isNew = q && !findDish(raw);
-  $('#shits').innerHTML = (isNew ? `<button class="btn" data-pick="${esc(raw)}"><svg><use href="#i-plus"/></svg>${esc(raw)}</button>` : '')
-    + hits.map(d => `<button class="btn g${r && norm(r.dish) === norm(d.name) ? ' on' : ''}" data-pick="${esc(d.name)}">${esc(d.name)}</button>`).join('');
 }
 const closeSheet = () => { $('#sheet').classList.remove('on'); $('#si').blur(); };
 async function choose(name) {
   name = name.trim(); if (!name) return;
   const known = findDish(name); if (known) name = known.name;
-  const { day, slot, part } = cur;
+  const { day, slot } = cur;
   closeSheet();
-  await put('plan', { id: planId(day, slot, part), day, slot, part, dish: name, who: part || who });
+  await put('plan', { id: planId(day, slot, ''), day, slot, part: '', dish: name, who });
   if (!known) await ensureDish(name);
 }
 
 /* ---------- Gericht-Blatt ---------- */
 let editId = null;
+const parseIngs = s => {
+  const out = [];
+  s.split(/[,;\n]+/).map(x => x.trim()).filter(Boolean).forEach(v => { if (!out.some(z => norm(z) === norm(v))) out.push(v); });
+  return out;
+};
 function openDish(id) {
-  editId = id; const d = db.dishes.get(id);
+  const d = id ? db.dishes.get(id) : null;
+  editId = d ? d.id : null;
+  $('#dtt').textContent = d ? 'Gericht' : 'Neues Gericht';
   $('#dname').value = d ? d.name : '';
-  $('#di').value = '';
-  renderDishSheet();
+  $('#dings').value = d ? (d.ingredients || []).join(', ') : '';
+  $('#ddel').hidden = !d;
   $('#dsheet').classList.add('on');
-  if (!d || !d.name) setTimeout(() => $('#dname').focus(), 50);
+  if (!d) setTimeout(() => $('#dname').focus(), 50);
 }
-function renderDishSheet() {
-  const d = db.dishes.get(editId);
-  if (!d) { $('#dsheet').classList.remove('on'); return; }
-  $('#dings').innerHTML = (d.ingredients || []).map((z, i) => `<button class="chip" data-i="${i}" aria-label="${esc(z)} entfernen">${esc(z)} <i>×</i></button>`).join('') || `<span class="mute">Optional. Hilft beim Kühlschrank und der Einkaufsliste.</span>`;
-}
-function saveDishName() {
-  const d = db.dishes.get(editId); if (!d) return;
-  const n = $('#dname').value.trim();
-  if (n && n !== d.name) {
-    const other = findDish(n);
-    if (other && other.id !== d.id) { toast('Gibt es schon'); $('#dname').value = d.name; return; }
-    put('dishes', { ...d, name: n });
-  }
-}
-function closeDish() {
-  const d = db.dishes.get(editId);
-  if (d) { saveDishName(); if (!$('#dname').value.trim() && !d.name) del('dishes', d.id); }
-  $('#dsheet').classList.remove('on'); editId = null;
+const closeDish = () => { $('#dsheet').classList.remove('on'); editId = null; if (document.activeElement) document.activeElement.blur(); };
+async function saveDish() {
+  const name = $('#dname').value.trim();
+  if (!name) { toast('Bitte einen Namen eingeben'); return; }
+  const d = editId ? db.dishes.get(editId) : null;
+  const other = findDish(name);
+  if (other && (!d || other.id !== d.id)) { toast('Das Gericht gibt es schon'); return; }
+  const row = { ...(d || { id: uid() }), name, ingredients: parseIngs($('#dings').value) };
+  closeDish();
+  await put('dishes', row);
+  toast(`„${name}“ gespeichert`);
 }
 
 /* ---------- Mitteilungen ---------- */
@@ -350,7 +326,7 @@ function wire() {
   $('#wkt').addEventListener('click', () => { weekStart = monday(new Date()); renderWeek(); });
   $('#week').addEventListener('click', e => {
     const x = e.target.closest('[data-slot]');
-    if (x) openSheet(x.dataset.day, x.dataset.slot, x.dataset.part, +x.dataset.i);
+    if (x) openSheet(x.dataset.day, x.dataset.slot, +x.dataset.i);
   });
   $('#fill').addEventListener('click', async () => {
     if (!db.dishes.size) return toast('Erst ein paar Gerichte anlegen');
@@ -358,12 +334,9 @@ function wire() {
     for (let i = 0; i < 7; i++) {
       const day = ymd(addDays(weekStart, i)); if (day < t) continue;
       for (const slot of ['mittag', 'abend']) {
-        const parts = slot === 'mittag' && i < 5 ? ['M', 'L'] : [''];
-        for (const part of parts) {
-          const ex = db.plan.get(planId(day, slot, part)); if (ex) { used.push(ex.dish); continue; }
-          const dish = randomDish(used); used.push(dish);
-          rows.push({ id: planId(day, slot, part), day, slot, part, dish, who: part || 'ML' });
-        }
+        const ex = db.plan.get(planId(day, slot, '')); if (ex) { used.push(ex.dish); continue; }
+        const dish = randomDish(used); used.push(dish);
+        rows.push({ id: planId(day, slot, ''), day, slot, part: '', dish, who: 'ML' });
       }
     }
     if (!rows.length) return toast('Alles schon geplant');
@@ -383,18 +356,16 @@ function wire() {
   });
 
   // Mahlzeit-Blatt
-  $('#si').addEventListener('input', renderSheet);
   $('#sform').addEventListener('submit', e => { e.preventDefault(); const v = $('#si').value.trim(); if (v) choose(v); });
-  $('#shits').addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) choose(b.dataset.pick); });
   $('#reroll').addEventListener('click', () => { rp = randomDish([rp]); renderSheet(); spin($('#rdice')); });
   $('#rtake').addEventListener('click', () => rp && choose(rp));
   $('#swho').addEventListener('click', e => {
     const b = e.target.closest('[data-w]'); if (!b) return;
     who = b.dataset.w;
-    const r = db.plan.get(planId(cur.day, cur.slot, cur.part));
+    const r = db.plan.get(planId(cur.day, cur.slot, ''));
     if (r) put('plan', { ...r, who }); else renderSheet();
   });
-  $('#sclear').addEventListener('click', () => { del('plan', planId(cur.day, cur.slot, cur.part)); closeSheet(); });
+  $('#sclear').addEventListener('click', () => { del('plan', planId(cur.day, cur.slot, '')); closeSheet(); });
   $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet' || e.target.closest('#sx')) closeSheet(); });
 
   // Einkauf
@@ -412,32 +383,15 @@ function wire() {
 
   // Gerichte
   $('#roll').addEventListener('click', () => { dicePick = randomDish([dicePick]); $('#pick').textContent = dicePick; spin($('#dd')); });
-  $('#newdish').addEventListener('click', async () => { const id = uid(); db.dishes.set(id, { id, name: '', ingredients: [] }); openDish(id); });
+  $('#newdish').addEventListener('click', () => openDish(null));
   $('#dishes').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) openDish(b.dataset.id); });
-  $('#dname').addEventListener('change', () => {
-    const d = db.dishes.get(editId); if (!d) return;
-    if (!d.name) { const n = $('#dname').value.trim(); if (!n) return; if (findDish(n)) { toast('Gibt es schon'); return; } put('dishes', { ...d, name: n }); }
-    else saveDishName();
-  });
-  $('#dname').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#di').focus(); } });
-  $('#dform').addEventListener('submit', e => {
-    e.preventDefault(); const d = db.dishes.get(editId); if (!d) return;
-    const vs = $('#di').value.split(',').map(s => s.trim()).filter(Boolean); $('#di').value = '';
-    if (!d.name) { const n = $('#dname').value.trim(); if (!n) { toast('Erst einen Namen eingeben'); return; } d.name = n; }
-    const ing = [...(d.ingredients || [])]; vs.forEach(v => { if (!ing.some(z => norm(z) === norm(v))) ing.push(v); });
-    put('dishes', { ...d, ingredients: ing });
-  });
-  $('#dings').addEventListener('click', e => {
-    const b = e.target.closest('[data-i]'); const d = db.dishes.get(editId); if (!b || !d) return;
-    put('dishes', { ...d, ingredients: d.ingredients.filter((_, i) => i !== +b.dataset.i) });
-  });
+  $('#dname').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#dings').focus(); } });
+  $('#dsave').addEventListener('click', saveDish);
   $('#ddel').addEventListener('click', () => {
-    const d = db.dishes.get(editId); if (!d) return;
-    $('#dsheet').classList.remove('on'); editId = null;
-    if (d.name) { del('dishes', d.id); toast(`„${d.name}“ gelöscht`); } else { db.dishes.delete(d.id); render(); }
+    const d = editId ? db.dishes.get(editId) : null; closeDish(); if (!d) return;
+    del('dishes', d.id); toast(`„${d.name}“ gelöscht`);
   });
   $('#dx').addEventListener('click', closeDish);
-  $('#dsheet').addEventListener('click', e => { if (e.target.id === 'dsheet') closeDish(); });
 
   // Kühlschrank
   $('#ff').addEventListener('submit', e => {
@@ -452,7 +406,7 @@ function wire() {
     const n = await addItems(b.dataset.miss.split('|')); toast(`${n} auf die Einkaufsliste`);
   });
 
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); if (editId) closeDish(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); closeDish(); } });
 
   // Login & Person
   $('#loginf').addEventListener('submit', async e => {
