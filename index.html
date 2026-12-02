@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Schlemmer</title>
+<meta name="theme-color" content="#FF5436">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Schlemmer">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+ <symbol id="i-cart" viewBox="0 0 24 24"><path d="M3 4h2l2.4 11h11L21 8H7"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></symbol>
+ <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M9 8h6"/></symbol>
+ <symbol id="i-fridge" viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M5 10h14M8.5 6v1.5M8.5 13v3"/></symbol>
+ <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></symbol>
+ <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+ <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+ <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></symbol>
+ <symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.5 10 17l9-10"/></symbol>
+ <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+ <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+ <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/></symbol>
+ <symbol id="bowl" viewBox="0 0 48 48"><ellipse cx="24" cy="22" rx="17" ry="4" fill="#fff" opacity=".9"/><path d="M6 22h36a18 14 0 0 1-36 0z" fill="currentColor"/><circle cx="19" cy="19" r="3" fill="#FF5436"/><circle cx="27" cy="18" r="2.5" fill="#47D698"/><circle cx="31" cy="20.5" r="2" fill="#D63418"/></symbol>
+</svg>
+
+<!-- Anmelden -->
+<div class="gate" id="login" hidden>
+ <form class="gcard" id="loginf">
+  <svg class="logo"><use href="#bowl"/></svg>
+  <h1>Schlemmer</h1>
+  <input id="le" type="email" autocomplete="username" hidden>
+  <input id="lp" type="password" placeholder="Passwort" autocomplete="current-password" required>
+  <button class="btn wide">Anmelden</button>
+  <p class="err" id="lerr"></p>
+ </form>
+</div>
+
+<!-- Wer bist du? -->
+<div class="gate" id="whoami" hidden>
+ <div class="gcard">
+  <svg class="logo"><use href="#bowl"/></svg>
+  <h1>Wer bist du?</h1>
+  <div class="pick2">
+   <button class="pbtn" data-me="M"><span class="av m xl">M</span>Malte</button>
+   <button class="pbtn" data-me="L"><span class="av p xl">L</span>Lucy</button>
+  </div>
+ </div>
+</div>
+
+<div class="app" id="app" hidden>
+ <nav class="side" aria-label="Bereiche">
+  <div class="brand"><svg><use href="#bowl"/></svg>Schlemmer</div>
+  <a class="nav" href="#woche" data-v="woche"><svg><use href="#i-cal"/></svg>Woche</a>
+  <a class="nav" href="#einkauf" data-v="einkauf"><svg><use href="#i-cart"/></svg>Einkauf<span class="n" id="cnt" hidden></span></a>
+  <a class="nav" href="#gerichte" data-v="gerichte"><svg><use href="#i-book"/></svg>Gerichte</a>
+  <a class="nav" href="#kuehl" data-v="kuehl"><svg><use href="#i-fridge"/></svg>Kühlschrank</a>
+  <button class="who" id="mebtn" aria-label="Person wechseln"><span class="av" id="meav"></span><span class="whot" id="sync"></span></button>
+ </nav>
+
+ <main class="main">
+  <!-- WOCHE -->
+  <section class="view" id="v-woche">
+   <div class="top">
+    <div class="wk">
+     <button class="ib" id="prev" aria-label="Vorige Woche"><svg><use href="#i-left"/></svg></button>
+     <button class="wkt" id="wkt"><h2 id="kw"></h2><small id="range"></small></button>
+     <button class="ib" id="next" aria-label="Nächste Woche"><svg><use href="#i-right"/></svg></button>
+    </div>
+    <button class="btn g" id="fill"><svg><use href="#i-shuffle"/></svg><span>Lücken füllen</span></button>
+    <button class="btn" id="tolist"><svg><use href="#i-cart"/></svg><span>Auf Liste</span></button>
+   </div>
+   <div class="week" id="week"></div>
+  </section>
+
+  <!-- EINKAUF -->
+  <section class="view" id="v-einkauf">
+   <div class="top"><h2>Einkauf</h2>
+    <button class="btn g" id="pushbtn" hidden><svg><use href="#i-bell"/></svg><span>Mitteilungen</span></button>
+    <button class="btn g" id="clear" hidden>Erledigte weg</button>
+   </div>
+   <form class="add" id="addf"><input id="addi" placeholder="Was fehlt?" autocomplete="off" list="ings" enterkeyhint="done"><button class="btn" aria-label="Hinzufügen"><svg><use href="#i-plus"/></svg></button></form>
+   <div id="list"></div>
+  </section>
+
+  <!-- GERICHTE -->
+  <section class="view" id="v-gerichte">
+   <div class="top"><h2>Gerichte</h2><button class="btn g" id="newdish"><svg><use href="#i-plus"/></svg><span>Neu</span></button></div>
+   <div class="dice" id="dicebox">
+    <div class="d" id="dd"><svg><use href="#bowl"/></svg></div>
+    <div><div class="dl">Wie wär's mit</div><div class="nm" id="pick">…</div></div>
+    <button class="btn" id="roll"><svg><use href="#i-shuffle"/></svg>Nochmal</button>
+   </div>
+   <div class="dishes" id="dishes"></div>
+  </section>
+
+  <!-- KÜHLSCHRANK -->
+  <section class="view" id="v-kuehl">
+   <div class="top"><h2>Was ist da?</h2><button class="btn g" id="fclear" hidden>Alles weg</button></div>
+   <form class="add" id="ff"><input id="fi" placeholder="Zutat eintippen" autocomplete="off" list="ings" enterkeyhint="done"><button class="btn gr" aria-label="Zutat hinzufügen"><svg><use href="#i-plus"/></svg></button></form>
+   <div class="have" id="have"></div>
+   <div id="sugs"></div>
+  </section>
+ </main>
+</div>
+
+<!-- Mahlzeit wählen -->
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="stt">
+ <div class="sp">
+  <div class="sh"><h2 id="stt"></h2><button class="ib" id="sx" aria-label="Schließen">✕</button></div>
+  <div class="rbox">
+   <div class="d" id="rdice"><svg><use href="#bowl"/></svg></div>
+   <div><div class="mute">Zufall</div><div class="nm" id="rpick"></div></div>
+   <button class="ib" id="reroll" aria-label="Neu würfeln"><svg><use href="#i-shuffle"/></svg></button>
+   <button class="btn" id="rtake">Nehmen</button>
+  </div>
+  <div class="swho" id="swho"><span class="mute">Für</span><button class="btn g" data-w="ML">Beide</button><button class="btn g" data-w="M">Malte</button><button class="btn g" data-w="L">Lucy</button></div>
+  <form id="sform"><input class="inp" id="si" placeholder="Suchen oder neu eintippen" autocomplete="off" enterkeyhint="done"></form>
+  <div class="shits" id="shits"></div>
+  <button class="lnk" id="sclear" hidden>Feld leeren</button>
+ </div>
+</div>
+
+<!-- Gericht bearbeiten -->
+<div class="sheet" id="dsheet" role="dialog" aria-modal="true" aria-label="Gericht">
+ <div class="sp">
+  <div class="sh"><input class="inp nmi" id="dname" placeholder="Name des Gerichts" autocomplete="off"><button class="ib" id="dx" aria-label="Fertig">✓</button></div>
+  <div class="mute lab">Zutaten</div>
+  <div class="have" id="dings"></div>
+  <form id="dform"><input class="inp" id="di" placeholder="Zutat hinzufügen" autocomplete="off" list="ings" enterkeyhint="done"></form>
+  <button class="lnk red" id="ddel">Gericht löschen</button>
+ </div>
+</div>
+
+<datalist id="ings"></datalist>
+<div class="toast" id="toast" role="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
